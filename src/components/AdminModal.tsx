@@ -1,0 +1,436 @@
+import { useState } from 'react';
+import {
+  X,
+  Lock,
+  Save,
+  RotateCcw,
+  Plus,
+  Trash2,
+  Building2,
+  Calculator,
+  FolderKanban,
+} from 'lucide-react';
+import { useSiteData } from '../context/SiteDataContext';
+import type { ProjectItem, SiteData } from '../data/siteData';
+
+const ADMIN_PIN = 'admin2026';
+
+type AdminTab = 'company' | 'simulator' | 'projects';
+
+interface AdminModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function AdminModal({ open, onClose }: AdminModalProps) {
+  const { data, updateData, resetData } = useSiteData();
+  const [unlocked, setUnlocked] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState(false);
+
+  const [tab, setTab] = useState<AdminTab>('company');
+  const [draft, setDraft] = useState<SiteData>(data);
+  const [savedToast, setSavedToast] = useState(false);
+
+  if (!open) return null;
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.trim() === ADMIN_PIN) {
+      setDraft(data);
+      setUnlocked(true);
+      setPinError(false);
+    } else {
+      setPinError(true);
+    }
+  };
+
+  const handleSaveLive = () => {
+    updateData(draft);
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 2200);
+  };
+
+  const handleReset = () => {
+    resetData();
+    onClose();
+  };
+
+  const handleAddProject = () => {
+    const newProj: ProjectItem = {
+      id: `obra-${Date.now()}`,
+      title: 'Nova Obra Executada',
+      category: 'Construção Civil',
+      location: 'Póvoa de Lanhoso',
+      area: '200 m²',
+      duration: '4 Semanas',
+      summary: 'Descrição breve da obra executada e materiais aplicados.',
+      specs: ['Chave-na-Mão', 'Garantia'],
+      image: './images/hero-roof.jpg',
+    };
+    setDraft((prev) => ({ ...prev, projects: [newProj, ...prev.projects] }));
+  };
+
+  const handleRemoveProject = (id: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      projects: prev.projects.filter((p) => p.id !== id),
+    }));
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#FB923C]/40 bg-[#18181B] text-[#FFFFFF] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FB923C]/20 text-[#EC4899]">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-display text-base font-extrabold text-white">
+                Painel de Controlo Admin
+              </h3>
+              <p className="text-[11px] text-[#F3D0C4]/70">
+                Gestão interna de conteúdos, simulador e portfólio
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+            aria-label="Fechar painel admin"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {!unlocked ? (
+          /* PIN Gate */
+          <form onSubmit={handleUnlock} className="p-8 text-center max-w-sm mx-auto">
+            <Lock className="mx-auto h-10 w-10 text-[#EC4899]" />
+            <h4 className="mt-4 font-display text-lg font-bold text-white">
+              Acesso Reservado à Equipa
+            </h4>
+            <p className="mt-1 text-xs text-[#F3D0C4]/75">
+              Introduza o código de acesso (PIN padrão: <code className="text-[#EC4899]">admin2026</code>)
+            </p>
+            <input
+              type="password"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="Código PIN"
+              autoFocus
+              className="mt-5 w-full rounded-xl border border-white/15 bg-[#111113] px-4 py-3 text-center text-sm font-semibold text-white outline-none focus:border-[#EC4899]"
+            />
+            {pinError && (
+              <p className="mt-2 text-xs font-semibold text-red-400">
+                PIN incorreto. Tente novamente.
+              </p>
+            )}
+            <button
+              type="submit"
+              className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#F472B6] to-[#F97316] py-3 text-sm font-bold text-white hover:brightness-110"
+            >
+              Desbloquear Painel
+            </button>
+          </form>
+        ) : (
+          <>
+            {/* Tabs */}
+            <div className="flex flex-wrap gap-2 border-b border-white/10 bg-[#111113]/60 px-6 py-3">
+              {[
+                { id: 'company', label: 'Empresa & Contactos', icon: Building2 },
+                { id: 'simulator', label: 'Simulador (€/m²)', icon: Calculator },
+                { id: 'projects', label: 'Obras / Portfólio', icon: FolderKanban },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id as AdminTab)}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                      active
+                        ? 'bg-[#FB923C] text-white'
+                        : 'text-[#F3D0C4]/80 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {tab === 'company' && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(
+                    [
+                      ['name', 'Nome Legal da Empresa'],
+                      ['shortName', 'Nome Curto'],
+                      ['heroBadge', 'Etiqueta Superior (Hero)'],
+                      ['tagline', 'Frase Principal (Tagline)'],
+                      ['phoneDisplay', 'Telefone Visível'],
+                      ['email', 'E-mail de Orçamentos'],
+                      ['website', 'Domínio / Website'],
+                      ['instagram', 'Instagram (@...)'],
+                      ['address', 'Morada da Sede'],
+                      ['postalCode', 'Código Postal & Cidade'],
+                    ] as const
+                  ).map(([field, label]) => (
+                    <div key={field} className={field === 'tagline' ? 'sm:col-span-2' : ''}>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F3D0C4]/70 mb-1">
+                        {label}
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.company[field]}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraft((prev) => {
+                            const updatedCompany = { ...prev.company, [field]: val };
+                            if (field === 'phoneDisplay') {
+                              const digits = val.replace(/\D/g, '');
+                              updatedCompany.phoneHref = `tel:+${digits}`;
+                              updatedCompany.whatsappBase = `https://wa.me/${digits}`;
+                            }
+                            return { ...prev, company: updatedCompany };
+                          });
+                        }}
+                        className="w-full rounded-xl border border-white/15 bg-[#111113] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#EC4899]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {tab === 'simulator' && (
+                <div className="space-y-4">
+                  <p className="text-xs text-[#F3D0C4]/80">
+                    Ajuste os intervalos de preço indicativo por m² (€/m²) usados no Simulador de
+                    Pré-Orçamento:
+                  </p>
+                  {(['Residencial', 'Comercial', 'Armazém'] as const).map((cat) => (
+                    <div
+                      key={cat}
+                      className="rounded-2xl border border-white/10 bg-[#111113]/70 p-4"
+                    >
+                      <h4 className="font-display text-sm font-bold text-[#EC4899] mb-3">{cat}</h4>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {(['Remodelação', 'Construção'] as const).map((nat) => (
+                          <div key={nat} className="space-y-2">
+                            <div className="text-xs font-semibold text-white">{nat} (€/m²)</div>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="number"
+                                value={draft.simulatorRates[cat][nat][0]}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value) || 0;
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    simulatorRates: {
+                                      ...prev.simulatorRates,
+                                      [cat]: {
+                                        ...prev.simulatorRates[cat],
+                                        [nat]: [v, prev.simulatorRates[cat][nat][1]],
+                                      },
+                                    },
+                                  }));
+                                }}
+                                className="w-full rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                                placeholder="Mín"
+                              />
+                              <span className="text-xs text-zinc-400">a</span>
+                              <input
+                                type="number"
+                                value={draft.simulatorRates[cat][nat][1]}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value) || 0;
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    simulatorRates: {
+                                      ...prev.simulatorRates,
+                                      [cat]: {
+                                        ...prev.simulatorRates[cat],
+                                        [nat]: [prev.simulatorRates[cat][nat][0], v],
+                                      },
+                                    },
+                                  }));
+                                }}
+                                className="w-full rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                                placeholder="Máx"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {tab === 'projects' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs text-[#F3D0C4]/80">
+                      Edite, adicione ou remova obras do portfólio:
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleAddProject}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FB923C] px-3.5 py-2 text-xs font-bold text-white hover:brightness-110"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Adicionar Obra</span>
+                    </button>
+                  </div>
+
+                  {draft.projects.map((proj, idx) => (
+                    <div
+                      key={proj.id}
+                      className="rounded-2xl border border-white/10 bg-[#111113]/70 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#EC4899]">
+                          Obra #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveProject(proj.id)}
+                          className="inline-flex items-center gap-1 text-xs text-red-400 hover:text-red-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Remover
+                        </button>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={proj.title}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraft((prev) => ({
+                              ...prev,
+                              projects: prev.projects.map((p) =>
+                                p.id === proj.id ? { ...p, title: val } : p
+                              ),
+                            }));
+                          }}
+                          placeholder="Título da obra"
+                          className="rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                        />
+                        <select
+                          value={proj.category}
+                          onChange={(e) => {
+                            const val = e.target.value as ProjectItem['category'];
+                            setDraft((prev) => ({
+                              ...prev,
+                              projects: prev.projects.map((p) =>
+                                p.id === proj.id ? { ...p, category: val } : p
+                              ),
+                            }));
+                          }}
+                          className="rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                        >
+                          <option value="Construção Civil">Construção Civil</option>
+                          <option value="Remodelações">Remodelações</option>
+                          <option value="Armazéns & Coberturas">Armazéns &amp; Coberturas</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={proj.location}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraft((prev) => ({
+                              ...prev,
+                              projects: prev.projects.map((p) =>
+                                p.id === proj.id ? { ...p, location: val } : p
+                              ),
+                            }));
+                          }}
+                          placeholder="Localização"
+                          className="rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={proj.image}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraft((prev) => ({
+                              ...prev,
+                              projects: prev.projects.map((p) =>
+                                p.id === proj.id ? { ...p, image: val } : p
+                              ),
+                            }));
+                          }}
+                          placeholder="Caminho da imagem (ex: ./images/obra1.jpg)"
+                          className="rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                        />
+                      </div>
+
+                      <textarea
+                        rows={2}
+                        value={proj.summary}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraft((prev) => ({
+                            ...prev,
+                            projects: prev.projects.map((p) =>
+                              p.id === proj.id ? { ...p, summary: val } : p
+                            ),
+                          }));
+                        }}
+                        placeholder="Resumo da obra"
+                        className="w-full rounded-lg border border-white/15 bg-[#18181B] px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#111113] px-6 py-4">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-400 hover:bg-white/5 hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Repor Originais</span>
+              </button>
+
+              <div className="flex items-center gap-3">
+                {savedToast && (
+                  <span className="text-xs font-semibold text-emerald-400">
+                    Alterações aplicadas!
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSaveLive}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#F472B6] to-[#F97316] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:brightness-110"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>Guardar Pré-Visualização</span>
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
